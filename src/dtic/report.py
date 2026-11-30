@@ -10,7 +10,7 @@ import pandas as pd
 from dtic import stats
 from dtic.config import Config
 from dtic.fakedata import FAKE_COLUMN
-from dtic.schemas import IOAB, MS
+from dtic.schemas import ANALYSIS_LABELS, IOAB, MS
 
 TITLES = {
     "q1_integrity_fc": "Q1. White matter integrity and functional connectivity",
@@ -62,7 +62,7 @@ def descriptives(table: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     min_n = cfg.report.min_cell_n
     imaging = _tract_columns(table, cfg)
     clinical = _clinical_columns(table)
-    fc_cols = [c for c, _, _ in stats.fc_outcomes(table)]
+    fc_cols = [c for c, *_ in stats.fc_outcomes(table)]
     qc = [c for c in QC_COLUMNS if c in table.columns]
     rows = []
     for group, mask in group_masks(table, cfg).items():
@@ -138,10 +138,12 @@ def _estimate(r) -> str:
 
 def _fc_section(tests: pd.DataFrame, alpha: float) -> list[str]:
     lines = _table(
-        ["Measure", "State", "Connections tested", f"q < {alpha:g}", "Smallest q"],
-        [[exposure, state, _fmt(int(fam["status"].eq("ok").sum())),
+        ["Measure", "State", "Analysis", "Connections tested", f"q < {alpha:g}", "Smallest q"],
+        [[exposure, state, ANALYSIS_LABELS.get(analysis, analysis),
+          _fmt(int(fam["status"].eq("ok").sum())),
           _fmt(int((fam["q"] < alpha).sum())), _p(fam["q"].min())]
-         for (exposure, state), fam in tests.groupby(["exposure", "state"], sort=False)],
+         for (exposure, state, analysis), fam
+         in tests.groupby(["exposure", "state", "analysis"], sort=False)],
     )
     hits = tests[tests["q"] < alpha].sort_values("q")
     shown, caption = hits, f"Connections with q < {alpha:g}:"
@@ -152,8 +154,9 @@ def _fc_section(tests: pd.DataFrame, alpha: float) -> list[str]:
     if not shown.empty:
         lines += ["", caption, ""]
         lines += _table(
-            ["Measure", "State", "Connection", "n", "rho (95% CI)", "p", "q"],
-            [[r.exposure, r.state, r.connection, _fmt(int(r.n)), _estimate(r), _p(r.p), _p(r.q)]
+            ["Measure", "State", "Analysis", "Connection", "n", "rho (95% CI)", "p", "q"],
+            [[r.exposure, r.state, ANALYSIS_LABELS.get(r.analysis, r.analysis), r.connection,
+              _fmt(int(r.n)), _estimate(r), _p(r.p), _p(r.q)]
              for r in shown.itertuples()],
         )
     return lines
@@ -221,7 +224,8 @@ def markdown(table: pd.DataFrame, tests: pd.DataFrame, desc: pd.DataFrame, acqui
         f"  {kept}, left and right sides together.",
         "- Lower FA and higher MD both mean lower white matter integrity.",
         "- All tests are two-sided. FC results carry Benjamini-Hochberg q-values, computed across",
-        "  connections within one measure and one bladder state. Other p-values are unadjusted.",
+        "  connections within one measure, one bladder state and one FC analysis (ROI-to-ROI,",
+        "  seed-based or Yeo7). Other p-values are unadjusted.",
         "- Every question but Q2 uses the MSBladder cohort only.",
         f"- Group statistics are withheld for groups smaller than {cfg.report.min_cell_n}.",
         f"- dtic {manifest['versions']['dtic']}, DIPY {manifest['versions']['dipy']}, "

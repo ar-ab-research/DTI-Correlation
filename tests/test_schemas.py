@@ -128,41 +128,82 @@ def test_bad_arm_value(tmp_path):
 
 
 FC = (
-    "subject_id,state,connection,fc_z\n"
-    "001,full,a__b,0.50\n001,empty,a__b,0.20\n"
-    "002,full,a__b,0.10\n002,empty,a__b,0.40\n"
-    "001,full,c__d,0.30\n001,empty,c__d,0.30\n001,change,c__d,0.99\n"
-    "002,full,c__d,0.60\n"
+    "subject_id,state,analysis,source,target,fc_z\n"
+    "001,full,roi,a,b,0.50\n001,empty,roi,a,b,0.20\n"
+    "002,full,roi,a,b,0.10\n002,empty,roi,a,b,0.40\n"
+    "001,full,sbc,c,d,0.30\n001,empty,sbc,c,d,0.30\n001,change,sbc,c,d,0.99\n"
+    "002,full,sbc,c,d,0.60\n"
 )
 
 
 def test_fc_change_is_full_minus_empty(tmp_path):
     wide = fc_wide(load_fc(write(tmp_path, FC))).set_index("subject_id")
-    assert wide.loc["001", fc_column("change", "a__b")] == pytest.approx(0.30)
-    assert wide.loc["002", fc_column("change", "a__b")] == pytest.approx(-0.30)
+    assert wide.loc["001", fc_column("change", "roi", "a__b")] == pytest.approx(0.30)
+    assert wide.loc["002", fc_column("change", "roi", "a__b")] == pytest.approx(-0.30)
 
 
 def test_supplied_change_wins_and_incomplete_pairs_stay_missing(tmp_path):
     wide = fc_wide(load_fc(write(tmp_path, FC))).set_index("subject_id")
-    assert wide.loc["001", fc_column("change", "c__d")] == pytest.approx(0.99)
-    assert np.isnan(wide.loc["002", fc_column("change", "c__d")])   # no empty scan, no change
-    assert wide.loc["002", fc_column("full", "c__d")] == pytest.approx(0.60)
+    assert wide.loc["001", fc_column("change", "sbc", "c__d")] == pytest.approx(0.99)
+    assert np.isnan(wide.loc["002", fc_column("change", "sbc", "c__d")])   # no empty scan, no change
+    assert wide.loc["002", fc_column("full", "sbc", "c__d")] == pytest.approx(0.60)
+
+
+def test_the_same_names_in_two_analyses_are_two_outcomes(tmp_path):
+    text = FC + "001,full,sbc,a,b,0.9\n001,empty,sbc,a,b,0.1\n"
+    wide = fc_wide(load_fc(write(tmp_path, text))).set_index("subject_id")
+    assert wide.loc["001", fc_column("change", "roi", "a__b")] == pytest.approx(0.30)
+    assert wide.loc["001", fc_column("change", "sbc", "a__b")] == pytest.approx(0.80)
+
+
+def test_roi_and_yeo7_pairs_have_no_direction_but_seeds_do(tmp_path):
+    text = FC + "003,full,roi,b,a,0.7\n003,empty,roi,b,a,0.6\n003,full,sbc,d,c,0.5\n"
+    fc = load_fc(write(tmp_path, text))
+    assert set(fc.loc[fc.analysis == "roi", "connection"]) == {"a__b"}
+    assert set(fc.loc[fc.analysis == "sbc", "connection"]) == {"c__d", "d__c"}
+    with pytest.raises(SchemaError, match="A to B and B to A"):
+        load_fc(write(tmp_path, FC + "001,full,roi,b,a,0.7\n"))
+
+
+def test_yeo7_names_are_read_in_their_common_spellings(tmp_path):
+    text = ("subject_id,state,analysis,source,target,fc_z\n"
+            "001,full,yeo7,Default,Default,0.5\n"
+            "001,empty,yeo7,DMN,default mode,0.4\n"
+            "002,full,yeo7,default,SalVentAttn,0.3\n"
+            "002,empty,yeo7,Ventral Attention,7Networks_7,0.2\n"
+            "003,full,yeo7,Cont,SomMot,0.1\n")
+    fc = load_fc(write(tmp_path, text))
+    # within-network FC is named by the network alone. pairs go in the atlas's order
+    assert list(fc["connection"]) == ["Default", "Default", "VentralAttention__Default",
+                                      "VentralAttention__Default", "Somatomotor__Frontoparietal"]
 
 
 @pytest.mark.parametrize("row, needle", [
-    ("001,full,a__b,0.7", "repeat a subject, state and connection"),
-    ("003,resting,a__b,0.7", "state must be one of"),
-    ("003,full,a__b,high", "fc_z must be a number"),
-    ("003,full,,0.1", "connection is empty"),
+    ("001,full,roi,a,b,0.7", "repeat a subject, state and connection"),
+    ("003,resting,roi,a,b,0.7", "state must be one of"),
+    ("003,full,ica,a,b,0.7", "analysis must be one of roi | sbc | yeo7"),
+    ("003,full,roi,a,b,high", "fc_z must be a number"),
+    ("003,full,roi,,b,0.1", "source is empty"),
+    ("003,full,sbc,a,,0.1", "target is empty"),
+    ("003,full,roi,a,a,0.1", "roi source and target are the same ROI"),
+    ("003,full,yeo7,Default,Cerebellum,0.1", "yeo7 target must be one of Visual"),
 ])
 def test_bad_fc_rows(tmp_path, row, needle):
     with pytest.raises(SchemaError, match=needle):
         load_fc(write(tmp_path, FC + row + "\n"))
 
 
+def test_the_old_single_connection_layout_is_named(tmp_path):
+    text = "subject_id,state,connection,fc_z\n001,full,a__b,0.1\n"
+    with pytest.raises(SchemaError, match="old layout with a single connection column"):
+        load_fc(write(tmp_path, text))
+
+
 def test_state_is_case_insensitive_and_bom_is_tolerated(tmp_path):
-    text = "﻿subject_id,state,connection,fc_z\n1,Full,a,0.1\n1,EMPTY,a,0.2\n"
-    assert sorted(load_fc(write(tmp_path, text))["state"]) == ["empty", "full"]
+    text = ("\ufeffsubject_id,state,analysis,source,target,fc_z\n"
+            "1,Full,ROI,a,b,0.1\n1,EMPTY,roi,a,b,0.2\n")
+    fc = load_fc(write(tmp_path, text))
+    assert sorted(fc["state"]) == ["empty", "full"] and set(fc["analysis"]) == {"roi"}
 
 
 def test_not_a_csv(tmp_path):

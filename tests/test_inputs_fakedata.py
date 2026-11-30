@@ -135,10 +135,14 @@ def test_planted_effects_follow_the_supplied_integrity_and_nothing_else_does():
     assert sps.spearmanr(fa[ms], clinical.loc[ms, "nbss_total"].astype(float)).statistic < -0.5
     assert abs(sps.spearmanr(fa[ms], clinical.loc[ms, "diary_voids_per_day"].astype(float)).statistic) < 0.4
     wide = schemas.fc_wide(fc).set_index("subject_id")
-    planted = wide[schemas.fc_column("full", fakedata.PLANTED_CONNECTION)]
-    assert sps.spearmanr(planted.index.map(integrity), planted).statistic > 0.5
-    other = wide[schemas.fc_column("full", "net03__net04")]
-    assert abs(sps.spearmanr(other.index.map(integrity), other).statistic) < 0.4
+    assert {c.split("__")[2] for c in wide if c.startswith("fc__")} == {"roi", "sbc", "yeo7"}
+    assert fc[fc.analysis == "yeo7"].groupby(["source", "target"]).ngroups == 7 + 21
+    for analysis, conn in fakedata.PLANTED:
+        planted = wide[schemas.fc_column("full", analysis, conn)]
+        assert sps.spearmanr(planted.index.map(integrity), planted).statistic > 0.5
+    for analysis, conn in (("roi", "roi03__roi04"), ("sbc", "seed02__cluster01"), ("yeo7", "Default")):
+        other = wide[schemas.fc_column("full", analysis, conn)]
+        assert abs(sps.spearmanr(other.index.map(integrity), other).statistic) < 0.4
 
 
 def test_fake_data_needs_distinct_ids():

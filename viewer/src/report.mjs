@@ -126,27 +126,31 @@ const variablesOf = (descriptives, group, keep) => [...new Set(
   descriptives.filter((d) => d.group === group && keep(d.variable)).map((d) => d.variable),
 )];
 
+const ANALYSES = { roi: "ROI-to-ROI", sbc: "Seed-based", yeo7: "Yeo7 network" };
+const analysisName = (code) => ANALYSES[code] ?? code ?? "";
+
 function fcSection(tests, alpha) {
   const families = new Map();
   for (const r of tests) {
-    const key = `${r.exposure}|${r.state}`;
+    const key = `${r.exposure}|${r.state}|${r.analysis}`;
     if (!families.has(key)) families.set(key, []);
     families.get(key).push(r);
   }
   const overview = [...families.values()].map((rows) => {
     const ok = rows.filter((r) => r.status === "ok");
     const qs = ok.map((r) => r.q).filter(known);
-    return [esc(rows[0].exposure), esc(rows[0].role), esc(rows[0].state), num(ok.length),
+    return [esc(rows[0].exposure), esc(rows[0].role), esc(rows[0].state), esc(analysisName(rows[0].analysis)),
+      num(ok.length),
       num(ok.filter((r) => known(r.q) && r.q < alpha).length), qs.length ? pvalue(Math.min(...qs)) : ""];
   });
-  let html = table(["Measure", "Role", "Bladder state", "Connections tested", `q below ${alpha}`, "Smallest q"],
-    overview, [3, 4, 5]);
+  let html = table(["Measure", "Role", "Bladder state", "Analysis", "Connections tested", `q below ${alpha}`,
+    "Smallest q"], overview, [4, 5, 6]);
   const hits = tests.filter((r) => known(r.q) && r.q < alpha).sort((a, b) => a.q - b.q);
   if (hits.length) {
     html += `<p class="note">Connections with q below ${alpha}:</p>`;
-    html += table(["Measure", "Bladder state", "Connection", "n", "rho (95% CI)", "p", "q"],
-      hits.map((r) => [esc(r.exposure), esc(r.state), esc(r.connection), num(r.n), interval(r),
-        pvalue(r.p), pvalue(r.q)]), [3, 4, 5, 6]);
+    html += table(["Measure", "Bladder state", "Analysis", "Connection", "n", "rho (95% CI)", "p", "q"],
+      hits.map((r) => [esc(r.exposure), esc(r.state), esc(analysisName(r.analysis)), esc(r.connection),
+        num(r.n), interval(r), pvalue(r.p), pvalue(r.q)]), [4, 5, 6, 7]);
   } else {
     html += `<p class="note">No connection reached q below ${alpha}.</p>`;
   }

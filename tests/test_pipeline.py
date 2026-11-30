@@ -90,16 +90,19 @@ def test_summary_reports_the_planted_effects(project):
     config, cfg, _ = project
     main(["run", "-c", str(config)])
     tests = read_tests(cfg)
-    hit = tests[(tests.question == "q1_integrity_fc") & (tests.exposure == "ATR FA")
-                & (tests.state == "full") & (tests.connection == fakedata.PLANTED_CONNECTION)].iloc[0]
-    assert hit["q"] < 0.05 and hit["estimate"] > 0
+    for analysis, conn in fakedata.PLANTED:
+        hit = tests[(tests.question == "q1_integrity_fc") & (tests.exposure == "ATR FA")
+                    & (tests.state == "full") & (tests.analysis == analysis)
+                    & (tests.connection == conn)].iloc[0]
+        assert hit["q"] < 0.05 and hit["estimate"] > 0
     q2 = tests[(tests.question == "q2_ms_vs_ioab") & (tests.outcome == "ATR FA")].iloc[0]
     assert q2["estimate"] < 0                                    # MSBladder was given the lower FA
     md = (cfg.paths.shareable_dir / "group_summary.md").read_text(encoding="utf-8")
     for heading in ("## Cohort", "## Q1.", "## Q2.", "## Q3.", "## Q4."):
         assert heading in md
     assert "## Q5." not in md
-    assert fakedata.PLANTED_CONNECTION in md
+    for _, conn in fakedata.PLANTED:
+        assert conn in md
     assert "Difference at equal age" in md and "women, MSBladder:" in md
     summary = json.loads((cfg.paths.shareable_dir / "group_summary.json").read_text())
     assert summary["run"]["counts"]["processed"] == 40

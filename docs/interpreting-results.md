@@ -55,8 +55,10 @@ hypothesis expects.
 
 **p and q.** `p` is the unadjusted p-value. For the FC question many connections are
 tested at once, so `q` is the Benjamini-Hochberg false discovery rate, computed across
-connections within one measure and one bladder state (for example: ATR FA, full
-bladder). Read FC results by `q`: among results with q below 0.05, about 5% are
+connections within one measure, one bladder state and one FC analysis (for example:
+ATR FA, full bladder, ROI-to-ROI). ROI-to-ROI, seed-based and Yeo7 network results are
+separate families, so adding Yeo7 pairs does not change the q-values of the ROI-to-ROI
+results. Read FC results by `q`: among results with q below 0.05, about 5% are
 expected to be false alarms. The other questions report `p` only, with no adjustment
 across measures or outcomes, so a single p just under 0.05 among a dozen tests is weak
 evidence.
@@ -68,7 +70,7 @@ variation`) and has no numbers. It is listed so that nothing disappears silently
 
 | | Who | Exposure or grouping | Outcome | Test |
 |---|---|---|---|---|
-| Q1 | MSBladder | FA (primary) and MD (secondary) in the ATR and SLF | each FC connection, in the full state, the empty state, and the change | Spearman, FDR across connections |
+| Q1 | MSBladder | FA (primary) and MD (secondary) in the ATR and SLF | each FC connection (ROI-to-ROI, seed-based and Yeo7 network), in the full state, the empty state, and the change | Spearman, FDR across connections within one analysis |
 | Q2 | women, MSBladder and iOAB | MSBladder or iOAB | FA and MD in the ATR and SLF | linear model adjusted for age, with a rank check |
 | Q3 | MSBladder | detrusor overactivity present or absent | FA and MD in the ATR and SLF | Mann-Whitney |
 | Q4 | MSBladder | FA and MD in the ATR and SLF | NBSS total (primary), three bladder-diary measures (secondary) | Spearman |

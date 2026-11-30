@@ -52,6 +52,19 @@ a local cache.
 3. Fill `data/clinical.csv` and `data/fc.csv` from the templates in `templates/`.
    `data_dictionary.csv` explains every column. The subject IDs must match the scan
    folder names. `cohort` says which study each subject is from, `msbladder` or `ioab`.
+   The FC table takes all three FC analyses in one file, one row per subject, bladder
+   state and connection, with `analysis` saying which one the row is from:
+
+   | analysis | source | target |
+   |---|---|---|
+   | `roi` (ROI-to-ROI) | one ROI | the other ROI |
+   | `sbc` (seed-based) | the seed | the target cluster or region |
+   | `yeo7` (Yeo 7-network) | a network | another network, or the same one for within-network FC |
+
+   Yeo7 names are checked against the seven networks (Visual, Somatomotor,
+   DorsalAttention, VentralAttention, Limbic, Frontoparietal, Default; Schaefer names
+   such as `SomMot` work too). ROI and Yeo7 pairs have no direction, so a pair is
+   entered once.
 4. Run it, then look at it:
 
 ```bash

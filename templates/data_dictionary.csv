@@ -12,5 +12,7 @@ clinical,arm,choice,active | sham,q5_treatment_response,Treatment arm. Only read
 clinical,nbss_total_post,number,0 to 74,q5_treatment_response,NBSS total right after treatment. Only read when q5 is on.
 fc,subject_id,id,,always,"Coded subject ID, as in the clinical table."
 fc,state,choice,full | empty | change,always,Bladder state of the scan. 'change' rows are optional: without them the pipeline computes full minus empty itself.
-fc,connection,text,,always,"Any label for the FC outcome, for example a pair of regions. The same label must be used for every subject and state."
+fc,analysis,choice,roi | sbc | yeo7,always,"Which FC analysis the row comes from: roi (ROI-to-ROI), sbc (seed-based, a seed to a target cluster or region) or yeo7 (Yeo 7-network, between two networks or within one)."
+fc,source,text,,always,"roi: one ROI of the pair. sbc: the seed. yeo7: a network, one of Visual, Somatomotor, DorsalAttention, VentralAttention, Limbic, Frontoparietal, Default (Schaefer names such as SomMot or SalVentAttn also work). Use the same name for every subject and state."
+fc,target,text,,always,"roi: the other ROI of the pair. sbc: the target cluster or region. yeo7: the other network, or the same network again for within-network FC. ROI and Yeo7 pairs have no direction, so A to B and B to A are the same connection and may appear only once."
 fc,fc_z,number,,always,"Functional connectivity value, Fisher z."

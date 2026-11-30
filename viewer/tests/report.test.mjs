@@ -36,13 +36,13 @@ const summary = {
   descriptives: [
     { group: "all", variable: "tract_ATR_fa", n: 2, mean: 0.41, sd: 0.02, median: 0.41, q1: 0.4, q3: 0.42, suppressed: false },
     { group: "all", variable: "tract_ATR_L_fa", n: 2, mean: 0.4, sd: 0.02, median: 0.4, q1: 0.39, q3: 0.41, suppressed: false },
-    { group: "MSBladder", variable: "fc__full__a<b", n: 1, mean: 0.2, sd: null, median: 0.2, q1: 0.2, q3: 0.2, suppressed: false },
+    { group: "MSBladder", variable: "fc__full__roi__a<b", n: 1, mean: 0.2, sd: null, median: 0.2, q1: 0.2, q3: 0.2, suppressed: false },
     { group: "women, MSBladder", variable: "age", n: 1, mean: null, sd: null, median: null, q1: null, q3: null, suppressed: true },
     { group: "DO present", variable: "tract_SLF_md", n: 4, mean: 0.74, sd: 0.03, median: 0.74, q1: 0.72, q3: 0.76, suppressed: false },
   ],
   tests: [
-    row({ question: "q1_integrity_fc", exposure: "ATR FA", outcome: "FC full: a<b", state: "full", connection: "a<b", q: 0.01 }),
-    row({ question: "q1_integrity_fc", exposure: "ATR MD", role: "secondary", outcome: "FC full: c", state: "full", connection: "c", q: 0.6 }),
+    row({ question: "q1_integrity_fc", exposure: "ATR FA", outcome: "FC full, ROI-to-ROI: a<b", state: "full", analysis: "roi", connection: "a<b", q: 0.01 }),
+    row({ question: "q1_integrity_fc", exposure: "ATR MD", role: "secondary", outcome: "FC full, Yeo7 network: c", state: "full", analysis: "yeo7", connection: "c", q: 0.6 }),
     row({ question: "q2_ms_vs_ioab", exposure: "MSBladder vs iOAB, women, at equal age", outcome: "ATR FA", test: "linear_model",
       n_group1: 12, n_group0: 9, estimate: -0.021, std_effect: -0.9, p_rank: 0.04 }),
     row({ question: "q3_detrusor_overactivity", exposure: "DO present vs DO absent", outcome: "SLF MD", role: "secondary",
@@ -113,6 +113,7 @@ test("every question that has tests gets its own section, in order", () => {
 test("text from the tables is escaped, and small groups are withheld", () => {
   const html = reportHtml(summary, measurements);
   assert.ok(html.includes("a&lt;b"));
+  assert.ok(html.includes("<td>ROI-to-ROI</td>") && html.includes("<td>Yeo7 network</td>"));
   assert.ok(!html.includes("a<b"));
   assert.ok(html.includes("withheld, group too small"));
 });

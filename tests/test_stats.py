@@ -191,9 +191,12 @@ def pick(res, **where):
 def test_planted_effects_are_found_and_survive_fdr():
     res = run_analyses(subject_table(), from_dict({}))
     q1 = pick(res, question="q1_integrity_fc", exposure="ATR FA", state="full")
-    planted = pick(q1, connection=fakedata.PLANTED_CONNECTION).iloc[0]
-    assert planted["estimate"] > 0.5 and planted["q"] < 0.05 and planted["role"] == "primary"
-    assert (q1[q1.connection != fakedata.PLANTED_CONNECTION]["q"] > 0.05).all()
+    is_planted = pd.Series(list(zip(q1.analysis, q1.connection)), index=q1.index).isin(fakedata.PLANTED)
+    assert is_planted.sum() == len(fakedata.PLANTED) == 3
+    planted = q1[is_planted]
+    assert (planted["estimate"] > 0.5).all() and (planted["q"] < 0.05).all()
+    assert (planted["role"] == "primary").all()
+    assert (q1[~is_planted]["q"] > 0.05).all()
     nbss = pick(res, question="q4_symptom_severity", outcome="nbss_total", exposure="ATR FA").iloc[0]
     assert nbss["estimate"] < -0.5 and nbss["p"] < 0.001 and nbss["role"] == "primary"
     # the MSBladder cohort was given the lower integrity: lower FA, and in the ATR higher MD
@@ -220,14 +223,14 @@ def test_fa_is_primary_and_md_secondary_in_every_question():
     assert not res["exposure"].str.contains("temporal").any()
 
 
-def test_fdr_runs_within_measure_and_state_across_connections_only():
+def test_fdr_runs_within_measure_state_and_analysis_across_connections_only():
     res = run_analyses(subject_table(), from_dict({}))
     fc_rows = pick(res, question="q1_integrity_fc")
-    for (_, _), family in fc_rows.groupby(["exposure", "state"]):
+    for _, family in fc_rows.groupby(["exposure", "state", "analysis"]):
         assert family["family"].nunique() == 1
         expected = multipletests(family["p"], method="fdr_bh")[1]
         assert np.allclose(family["q"], expected)
-    assert fc_rows["family"].nunique() == 4 * 3              # four measures, three states
+    assert fc_rows["family"].nunique() == 4 * 3 * 3          # four measures, three states, three analyses
     assert res[res.question != "q1_integrity_fc"]["q"].isna().all()
 
 
@@ -323,9 +326,9 @@ def test_small_cohort_reports_skipped_tests_instead_of_dropping_them():
 def test_fc_tests_use_only_subjects_scanned_in_both_states():
     table = subject_table()
     ms = table.index[table["cohort"] == "msbladder"]
-    conn = fakedata.PLANTED_CONNECTION
-    table.loc[ms[:5], fc_column("empty", conn)] = np.nan
-    table.loc[ms[:5], fc_column("change", conn)] = np.nan
+    analysis, conn = fakedata.PLANTED[0]
+    table.loc[ms[:5], fc_column("empty", analysis, conn)] = np.nan
+    table.loc[ms[:5], fc_column("change", analysis, conn)] = np.nan
     res = run_analyses(table, from_dict({}))
     row = pick(res, question="q1_integrity_fc", exposure="ATR FA", state="full", connection=conn).iloc[0]
     assert row["n"] == len(ms) - 5
@@ -337,8 +340,8 @@ def test_fc_tests_use_only_subjects_scanned_in_both_states():
 def test_a_supplied_change_value_counts_without_the_two_states():
     table = subject_table()
     ms = table.index[table["cohort"] == "msbladder"]
-    conn = fakedata.PLANTED_CONNECTION
-    table.loc[ms[:5], [fc_column("full", conn), fc_column("empty", conn)]] = np.nan
+    analysis, conn = fakedata.PLANTED[0]
+    table.loc[ms[:5], [fc_column("full", analysis, conn), fc_column("empty", analysis, conn)]] = np.nan
     res = run_analyses(table, from_dict({}))
     change = pick(res, question="q1_integrity_fc", exposure="ATR FA", state="change", connection=conn).iloc[0]
     assert change["n"] == len(ms)
